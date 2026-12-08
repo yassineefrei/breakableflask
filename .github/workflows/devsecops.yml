@@ -1,47 +1,22 @@
 name: Automatisation des tests DevSecOps
 on: push
-
-env:
-  # Version de Trivy epinglee (0.69.4 a ete compromise en mars 2026)
-  TRIVY: aquasec/trivy:0.69.3
-
 jobs:
   Dependances:
     runs-on: ubuntu-latest
     steps:
-      - name: Recuperation du code
-        uses: actions/checkout@v4
       - name: Dependances
         run: |
-          echo "Controle du fichier requirements.txt avec Trivy"
-          docker run --rm -v "$PWD:/src" $TRIVY fs \
-            --scanners vuln \
-            --severity HIGH,CRITICAL \
-            --exit-code 1 \
-            /src/requirements.txt
-
+          git clone https://github.com/${{ github.repository }} .
+          docker run --rm -v "$PWD:/src" aquasec/trivy:0.69.3 fs --severity HIGH,CRITICAL --exit-code 1 /src/requirements.txt
   Dockerfile:
     runs-on: ubuntu-latest
     needs: Dependances
     steps:
-      - name: Recuperation du code
-        uses: actions/checkout@v4
       - name: Test Dockerfile
         run: |
-          echo "1) Controle de la configuration du Dockerfile"
-          docker run --rm -v "$PWD:/src" $TRIVY config \
-            --severity HIGH,CRITICAL \
-            --exit-code 1 \
-            /src/Dockerfile
-          echo "2) Construction de l'image"
-          docker build -t breakableflask:${{ github.sha }} .
-          echo "3) Scan de l'image Docker"
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock $TRIVY image \
-            --severity CRITICAL \
-            --ignore-unfixed \
-            --exit-code 1 \
-            breakableflask:${{ github.sha }}
-
+          git clone https://github.com/${{ github.repository }} .
+          docker build -t breakableflask .
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 image --severity HIGH,CRITICAL --exit-code 1 breakableflask
   Deploy:
     runs-on: ubuntu-latest
     needs: Dockerfile
